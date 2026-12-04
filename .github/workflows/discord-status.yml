@@ -25,6 +25,8 @@ jobs:
           ACTOR: ${{ github.actor }}
           COMMIT_SHA: ${{ github.sha }}
           SERVER_URL: ${{ github.server_url }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_URL: ${{ github.event.pull_request.html_url }}
@@ -35,10 +37,10 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "push" ]; then
             TITLE="$REPO"
-            DESCRIPTION="$(echo "$SERVER_URL/commit/$COMMIT_SHA" | head -c 200)"
+            DESCRIPTION=$(printf '%s' "$COMMIT_MSG" | head -n 1 | cut -c1-200)
             BRANCH="$REF_NAME"
             SHA="$COMMIT_SHA"
-            URL="$SERVER_URL/$REPO/commit/$SHA"
+            URL="${COMMIT_URL:-$SERVER_URL/$REPO/commit/$SHA}"
             COLOR="3066993"
           elif [ "$EVENT_NAME" = "pull_request" ]; then
             TITLE="PR $PR_NUMBER: $PR_TITLE"
