@@ -1,0 +1,111 @@
+name: "Discord Status"
+
+on:
+  push:
+  pull_request:
+  workflow_run:
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.name != 'Discord Status'
+    steps:
+      - name: Send Discord notification
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          COMMIT_SHA: ${{ github.sha }}
+          SERVER_URL: ${{ github.server_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_HTML_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            TITLE="$REPO"
+            DESCRIPTION="$(echo "$SERVER_URL/commit/$COMMIT_SHA" | head -c 200)"
+            BRANCH="$REF_NAME"
+            SHA="$COMMIT_SHA"
+            URL="$SERVER_URL/$REPO/commit/$SHA"
+            COLOR="3066993"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            TITLE="PR $PR_NUMBER: $PR_TITLE"
+            DESCRIPTION="$PR_TITLE"
+            BRANCH="$REF_NAME"
+            SHA="$COMMIT_SHA"
+            URL="$PR_URL"
+            COLOR="3066993"
+          else
+            TITLE="Workflow: $RUN_NAME — $RUN_CONCLUSION"
+            DESCRIPTION="Workflow run completed"
+            BRANCH="$REF_NAME"
+            SHA="$RUN_HEAD_SHA"
+            URL="$RUN_HTML_URL"
+            if [ "$RUN_CONCLUSION" = "success" ]; then
+              COLOR="3066993"
+            elif [ "$RUN_CONCLUSION" = "failure" ]; then
+              COLOR="15158332"
+            else
+              COLOR="5432170"
+            fi
+          fi
+
+          if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "pull_request" ]; then
+            MESSAGE=$(jq -n \
+              --arg title "$TITLE" \
+              --arg description "$DESCRIPTION" \
+              --arg branch "$BRANCH" \
+              --arg actor "$ACTOR" \
+              --arg sha "${SHA:0:7}" \
+              --arg url "$URL" \
+              --argjson color "$COLOR" \
+              '{
+                embeds: [{
+                  title: $title,
+                  description: $description,
+                  color: $color,
+                  fields: [
+                    {name: "Branch", value: $branch, inline: true},
+                    {name: "Actor", value: $actor, inline: true},
+                    {name: "SHA", value: $sha, inline: true},
+                    {name: "Link", value: $url, inline: false}
+                  ]
+                }]
+              }')
+          else
+            MESSAGE=$(jq -n \
+              --arg title "$TITLE" \
+              --arg description "$DESCRIPTION" \
+              --arg branch "$BRANCH" \
+              --arg actor "$ACTOR" \
+              --arg sha "${SHA:0:7}" \
+              --arg url "$URL" \
+              --argjson color "$COLOR" \
+              '{
+                embeds: [{
+                  title: $title,
+                  description: $description,
+                  color: $color,
+                  fields: [
+                    {name: "Branch", value: $branch, inline: true},
+                    {name: "Actor", value: $actor, inline: true},
+                    {name: "Conclusion", value: $RUN_CONCLUSION, inline: true},
+                    {name: "Link", value: $url, inline: false}
+                  ]
+                }]
+              }')
+          fi
+
+          echo "$MESSAGE" > payload.json
+          curl -sS -X POST -H "Content-Type: application/json" -d @payload.json "$WEBHOOK"
