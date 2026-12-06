@@ -69,8 +69,8 @@ This repository was created on or after November 25, 2026. Until the build phase
 ## AI and third-party tools
 
 - All images in the pitch deck and mockup that are generated fully by AI are labeled as such. Packaging illustrations and example data are fictional and for demonstration only.
-- AI tools used for writing, design, or code assistance: [list tools, e.g. name and purpose]
-- Third-party APIs and open-source libraries: [list; update during the build phase]
+- AI tools used for writing, design, or code assistance: Claude, Chat GPT
+- Third-party APIs and open-source libraries: currently none
 
 ## License
 
